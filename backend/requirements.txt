@@ -7,3 +7,4 @@ pydantic
 supabase
 stripe
 openai
+python-dotenv
