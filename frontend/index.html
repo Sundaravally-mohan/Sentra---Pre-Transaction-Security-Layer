@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaPay × Sentra — Trust every transaction.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --bg:#eef2f7; --surface:rgba(255,255,255,0.95); --surface-alt:#f8fafc; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; }
+    body.dark-theme { --bg:#070b14; --surface:#0f1626; --surface-alt:#161f33; --border:#1e2a42; --text:#f1f5f9; --muted:#94a3b8; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif; color: var(--text); background-color: var(--bg);
+      background-image: radial-gradient(circle at 12% 18%, rgba(59,130,246,0.12), transparent 36%), radial-gradient(circle at 88% 14%, rgba(168,85,247,0.10), transparent 34%), radial-gradient(circle at 50% 90%, rgba(16,185,129,0.08), transparent 40%);
+      background-attachment: fixed; transition: background-color 0.25s, color 0.25s;
+    }
+    h1,h2,h3,h4,.font-display { font-family:'Plus Jakarta Sans', sans-serif; }
+    .themed-card { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .themed-sub { background: var(--surface-alt); border: 1px solid var(--border); color: var(--text); }
+    .themed-input { background: var(--surface-alt); border: 1px solid var(--border); color: var(--text); }
+    .text-muted { color: var(--muted); }
+
+    .deck-stage { position: relative; height: 215px; perspective: 1200px; cursor: pointer; user-select: none; }
+    .deck-card { position: absolute; inset: 0; border-radius: 1.5rem; padding: 1.4rem; display: flex; flex-direction: column; justify-content: space-between; color: #fff; box-shadow: 0 22px 44px rgba(15,23,42,0.3); transition: transform 0.5s cubic-bezier(0.22,1,0.36,1), opacity 0.4s; }
+    .deck-card.pos-0 { transform: translate3d(0,0,42px); z-index: 30; opacity: 1; }
+    .deck-card.pos-1 { transform: translate3d(16px,-12px,-20px) scale(0.95); z-index: 20; opacity: 0.85; }
+    .deck-card.pos-2 { transform: translate3d(30px,-24px,-60px) scale(0.9); z-index: 10; opacity: 0.65; }
+    .deck-card.locked-pay { box-shadow: 0 0 0 3px #10b981, 0 24px 48px rgba(16,185,129,0.32); }
+    .card-bg-debit { background: linear-gradient(135deg,#065f46 0%,#059669 55%,#0f172a 140%); }
+    .card-bg-credit { background: linear-gradient(135deg,#3b82f6 0%,#a855f7 55%,#ec4899 115%); }
+    .card-bg-travel { background: linear-gradient(135deg,#0f172a 0%,#0284c7 65%,#0d9488 140%); }
+
+    .paycent-card { background: linear-gradient(135deg,#38bdf8 0%,#6366f1 42%,#ec4899 88%,#f43f5e 115%); border-radius:1.5rem; padding:1.35rem; color:#fff; box-shadow:0 18px 40px rgba(99,102,241,0.35); }
+    .sidebar-item { display:flex; align-items:center; gap:0.7rem; padding:0.65rem 0.9rem; border-radius:0.9rem; font-size:0.78rem; font-weight:600; color:var(--muted); cursor:pointer; transition:all 0.2s; }
+    .sidebar-item:hover { background: var(--surface-alt); color: var(--text); }
+    .sidebar-item.active { background: linear-gradient(90deg,#2563eb,#3b82f6); color:#fff; box-shadow:0 8px 20px rgba(37,99,235,0.35); }
+    .pulse-orb { animation: breathe 2.4s infinite; }
+    @keyframes breathe { 0%{box-shadow:0 0 0 0 rgba(16,185,129,.7)} 70%{box-shadow:0 0 0 7px rgba(16,185,129,0)} 100%{box-shadow:0 0 0 0 rgba(16,185,129,0)} }
+
+    /* CINEMATIC RED ALERT OVERLAY */
+    @keyframes sirenFlash {
+      0%, 100% { background: rgba(127, 29, 29, 0.92); box-shadow: inset 0 0 120px rgba(239, 68, 68, 0.9); }
+      50% { background: rgba(15, 23, 42, 0.96); box-shadow: inset 0 0 40px rgba(239, 68, 68, 0.35); }
+    }
+    .cinematic-alert { animation: sirenFlash 0.9s infinite; }
+
+    /* Smooth Security Notice Marquee */
+    .marquee-wrap { overflow: hidden; white-space: nowrap; }
+    .marquee-track { display: inline-block; padding-left: 100%; animation: marqueeScroll 28s linear infinite; }
+    .marquee-wrap:hover .marquee-track { animation-play-state: paused; }
+    @keyframes marqueeScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    .ai-fab { position:fixed; bottom:24px; right:24px; z-index:60; width:54px; height:54px; border-radius:9999px; background:linear-gradient(135deg,#2563eb,#059669); color:#fff; box-shadow:0 12px 28px rgba(37,99,235,0.4); display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  </style>
+</head>
+<body class="min-h-screen antialiased dark-theme">
+
+  <!-- CINEMATIC RED ALERT OVERLAY (Company Console Only — triggered by phone QR scan or button!) -->
+  <div id="cinematic-overlay" class="hidden fixed inset-0 z-[100] cinematic-alert flex flex-col items-center justify-center p-6 text-center text-white backdrop-blur-md">
+    <div class="w-24 h-24 rounded-full border-4 border-rose-400 flex items-center justify-center text-5xl animate-ping mb-4" style="animation-duration:1.4s;">🚨</div>
+    <span class="px-4 py-1 rounded-full bg-rose-600/80 border border-rose-300 text-xs font-extrabold tracking-widest uppercase mb-3">Silent Defense Intercepted Live Attack</span>
+    <h1 class="font-display font-extrabold text-4xl sm:text-5xl tracking-tight">THREAT NEUTRALIZED</h1>
+    <p id="cine-sub" class="text-rose-200 text-sm sm:text-base mt-3 max-w-lg font-medium">Mule Relay #99 attempted ₹18,500 extraction via bot paste (32ms) &amp; proxy IP.</p>
+    <div id="cine-meta" class="mt-5 px-5 py-2.5 rounded-2xl bg-black/50 border border-rose-500/50 font-mono text-xs text-rose-300">RISK SCORE: 96/100 • STATUS: BLOCKED</div>
+    <button onclick="dismissCinematicAlert()" class="mt-7 px-8 py-3.5 rounded-2xl bg-white text-rose-900 font-display font-extrabold text-sm hover:scale-105 transition shadow-2xl">Open 3D Forensic Graph →</button>
+  </div>
+
+  <!-- 1. LOGIN SCREEN -->
+  <div id="login-screen" class="min-h-screen flex flex-col items-center justify-center p-5">
+    <div class="text-center mb-6">
+      <div class="inline-flex items-center gap-3 text-2xl font-display font-extrabold">
+        <svg class="w-10 h-10" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="14" fill="url(#nsGrad)"/><path d="M24 10L36 15.5V24.5C36 31.8 30.9 37.6 24 39.5C17.1 37.6 12 31.8 12 24.5V15.5L24 10Z" stroke="white" stroke-width="2.5"/><path d="M18.5 24.5L22.2 28.2L30 20.4" stroke="#6EE7B7" stroke-width="2.8" stroke-linecap="round"/><defs><linearGradient id="nsGrad" x1="0" y1="0" x2="48" y2="48"><stop stop-color="#0F172A"/><stop offset="0.55" stop-color="#1D4ED8"/><stop offset="1" stop-color="#059669"/></linearGradient></defs></svg>
+        <span>NovaPay <span class="text-muted text-sm font-bold">×</span> Sentra</span>
+      </div>
+      <p class="text-sm font-semibold text-blue-400 mt-1.5">Trust every transaction.</p>
+    </div>
+
+    <div class="themed-card w-full max-w-md rounded-3xl p-6 shadow-2xl">
+      <div class="themed-sub grid grid-cols-2 gap-1.5 p-1 rounded-2xl mb-5">
+        <button id="ltab-customer" onclick="setLoginTab('customer')" class="py-2.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow">👤 Customer Login</button>
+        <button id="ltab-analyst" onclick="setLoginTab('analyst')" class="py-2.5 rounded-xl text-xs font-bold text-muted">🛡️ Company Console</button>
+      </div>
+
+      <form id="form-login-customer" onsubmit="handleLogin(event, 'customer')" class="space-y-3">
+        <button type="button" onclick="autoFill('customer')" class="w-full py-2 rounded-xl bg-blue-500/15 text-blue-300 border border-dashed border-blue-400/50 text-xs font-bold">⚡ Auto-Fill Demo Customer</button>
+        <div><label class="block text-[11px] font-bold text-muted mb-1">Full Name</label><input id="c-name" required placeholder="Priya Nair" class="themed-input w-full px-3.5 py-2.5 rounded-xl text-sm outline-none" /></div>
+        <div><label class="block text-[11px] font-bold text-muted mb-1">Email Address</label><input id="c-email" type="email" required placeholder="priya@novapay.in" class="themed-input w-full px-3.5 py-2.5 rounded-xl text-sm outline-none" /></div>
+        <div><label class="block text-[11px] font-bold text-muted mb-1">Passkey / PIN</label><input id="c-pin" type="password" required placeholder="••••••" class="themed-input w-full px-3.5 py-2.5 rounded-xl text-sm outline-none" /></div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm">Enter NovaPay Wallet →</button>
+      </form>
+
+      <form id="form-login-analyst" onsubmit="handleLogin(event, 'analyst')" class="hidden space-y-3">
+        <button type="button" onclick="autoFill('analyst')" class="w-full py-2 rounded-xl bg-emerald-500/15 text-emerald-300 border border-dashed border-emerald-400/50 text-xs font-bold">⚡ Auto-Fill Demo Analyst</button>
+        <div><label class="block text-[11px] font-bold text-muted mb-1">Analyst Name</label><input id="a-name" required placeholder="Kavya Rao" class="themed-input w-full px-3.5 py-2.5 rounded-xl text-sm outline-none" /></div>
+        <div><label class="block text-[11px] font-bold text-muted mb-1">Badge ID</label><input id="a-id" required placeholder="SNT-204" class="themed-input w-full px-3.5 py-2.5 rounded-xl text-sm outline-none" /></div>
+        <div><label class="block text-[11px] font-bold text-muted mb-1">SSO Key</label><input id="a-key" type="password" required placeholder="••••••••" class="themed-input w-full px-3.5 py-2.5 rounded-xl text-sm outline-none" /></div>
+        <div>
+          <div class="flex justify-between mb-1"><label class="text-[11px] font-bold text-muted">Digital Signature</label><button type="button" onclick="clearLoginSig()" class="text-[10px] text-blue-400 font-bold">Clear</button></div>
+          <canvas id="login-sig-canvas" width="380" height="70" class="themed-input w-full rounded-xl cursor-crosshair"></canvas>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">Verify &amp; Open Console →</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. MAIN APP -->
+  <div id="app" class="hidden min-h-screen flex flex-col">
+    <header class="themed-card sticky top-0 z-40 px-5 py-3 border-x-0 border-t-0">
+      <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="inline-flex items-center gap-2 font-display font-extrabold text-base">
+            <svg class="w-7 h-7" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="14" fill="url(#nsGrad2)"/><path d="M24 10L36 15.5V24.5C36 31.8 30.9 37.6 24 39.5C17.1 37.6 12 31.8 12 24.5V15.5L24 10Z" stroke="white" stroke-width="2.5"/><path d="M18.5 24.5L22.2 28.2L30 20.4" stroke="#6EE7B7" stroke-width="2.8" stroke-linecap="round"/><defs><linearGradient id="nsGrad2" x1="0" y1="0" x2="48" y2="48"><stop stop-color="#0F172A"/><stop offset="1" stop-color="#059669"/></linearGradient></defs></svg>
+            <span>NovaPay × Sentra</span>
+          </div>
+          <div class="themed-sub p-1 rounded-xl inline-flex">
+            <button id="nav-cust" onclick="switchRole('customer')" class="px-3.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white relative">
+              👤 Customer
+              <span id="cust-notif-dot" class="hidden w-2.5 h-2.5 rounded-full bg-amber-400 border-2 border-[#0f1626] absolute -top-1 -right-1"></span>
+            </button>
+            <button id="nav-ops" onclick="switchRole('analyst')" class="px-3.5 py-1 rounded-lg text-xs font-bold text-muted inline-flex items-center gap-1.5">
+              🛡️ Console <span id="alert-badge" class="hidden px-1.5 rounded-full bg-rose-600 text-white text-[10px]">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 relative">
+          <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-orb"></span> Calm Shield
+          </span>
+          <button id="theme-btn" onclick="toggleTheme()" class="themed-sub px-3 py-1.5 rounded-xl text-xs font-bold">☀️ Light</button>
+
+          <!-- PROTECTED PROFILE DROPDOWN -->
+          <div class="relative">
+            <button onclick="toggleProfileDropdown(event)" class="themed-sub flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl text-xs font-bold hover:border-blue-500/50 transition">
+              <span id="prof-avatar" class="w-6 h-6 rounded-full bg-blue-600 text-white inline-flex items-center justify-center text-[11px] font-extrabold">P</span>
+              <span id="prof-short-name" class="hidden sm:inline">Priya Nair</span>
+              <span class="text-[10px] text-muted">▾</span>
+            </button>
+            <div id="profile-dropdown" class="hidden absolute right-0 mt-2 w-72 themed-card rounded-2xl shadow-2xl p-4 z-50 space-y-3 border border-[var(--border)]">
+              <div class="flex items-center gap-3 pb-3 border-b border-[var(--border)]">
+                <div id="pd-avatar" class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-emerald-500 text-white flex items-center justify-center font-display font-extrabold text-sm">P</div>
+                <div class="min-w-0">
+                  <div id="pd-name" class="font-display font-extrabold text-sm truncate">Priya Nair</div>
+                  <div id="pd-role" class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Verified Customer</div>
+                </div>
+              </div>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex justify-between"><span class="text-muted">Email / ID:</span><span id="pd-email" class="font-mono text-[11px] truncate max-w-[150px]">priya@novapay.in</span></div>
+                <div class="flex justify-between"><span class="text-muted">Account / Badge:</span><span id="pd-meta" class="font-bold">AC ••4829</span></div>
+                <div class="flex justify-between"><span class="text-muted">Protection:</span><span class="text-emerald-400 font-bold">🛡️ Shield Active</span></div>
+                <div class="flex justify-between"><span class="text-muted">Session Auth:</span><span class="text-blue-400 font-bold">Locked &amp; Verified</span></div>
+              </div>
+              <button onclick="logout()" class="w-full py-2.5 rounded-xl bg-rose-600/15 hover:bg-rose-600 text-rose-400 hover:text-white font-bold text-xs transition">🚪 Secure Log Out</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- NOTICE MARQUEE BAR -->
+    <div class="bg-blue-950/60 border-b border-blue-500/20 py-1.5 text-[11px] font-medium text-blue-200 marquee-wrap">
+      <div class="marquee-track">
+        🛡️ Sentra Shield Notice: Real-time IsolationForest ML fraud defense is active on all UPI &amp; Stripe transactions &nbsp;&nbsp;•&nbsp;&nbsp; 🔒 Never share your passkey, OTP, or digital signature with anyone &nbsp;&nbsp;•&nbsp;&nbsp; ⚡ Covert anomaly scanning runs silently in the background to protect both customers and analysts &nbsp;&nbsp;•&nbsp;&nbsp; ✅ Trusted Payees QR auto-fills verified Stripe Sandbox amounts.
+      </div>
+    </div>
+
+    <!-- A. MINIMAL CUSTOMER WALLET -->
+    <main id="view-customer" class="max-w-7xl w-full mx-auto p-5 lg:p-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-6 space-y-5">
+          <div class="themed-card rounded-3xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <div><h3 class="font-display font-extrabold text-sm">My Cards</h3><p class="text-[11px] text-muted">Click to cycle • Double-click to lock</p></div>
+              <span id="selected-card-pill" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">Active: ••4829</span>
+            </div>
+            <div id="card-deck" class="deck-stage mt-2" onclick="onDeckSingleClick()" ondblclick="onDeckDoubleClick(event)"></div>
+          </div>
+
+          <div class="themed-card rounded-3xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="font-display font-bold text-sm">Trusted Payees</h4>
+              <button type="button" onclick="addTrustedPayee()" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">+ Add Friend</button>
+            </div>
+            <div id="trusted-payees-grid" class="flex gap-2.5 overflow-x-auto pb-1"></div>
+          </div>
+
+          <!-- SEND MONEY — DIRECTLY OPENS STRIPE CHECKOUT WITH EXACT AMOUNT -->
+          <form id="send-form" onsubmit="goDirectToStripe(event)" class="themed-card rounded-3xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-extrabold text-base">Send Money</h3>
+              <span class="text-[11px] text-emerald-400 font-bold" id="paying-card-text">Platinum Debit ••4829</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-[11px] font-bold text-muted mb-1">Recipient</label><input id="tx-recipient" required placeholder="Karthik R" class="themed-input w-full px-3 py-2 rounded-xl text-sm outline-none" /></div>
+              <div><label class="block text-[11px] font-bold text-muted mb-1">UPI ID</label><input id="tx-upi" required placeholder="karthik@ybl" onpaste="flagPaste()" class="themed-input w-full px-3 py-2 rounded-xl text-sm outline-none" /></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-[11px] font-bold text-muted mb-1">Amount (₹)</label><input id="tx-amt" type="number" min="1" required placeholder="1200" onpaste="flagPaste()" class="themed-input w-full px-3 py-2 rounded-xl text-sm outline-none" /></div>
+              <div><label class="block text-[11px] font-bold text-muted mb-1">Note</label><input id="tx-note" maxlength="40" placeholder="Dinner" class="themed-input w-full px-3 py-2 rounded-xl text-sm outline-none" /></div>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow">Pay with Stripe Test Link →</button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-6 space-y-5">
+          <div class="themed-card rounded-3xl p-5 space-y-2.5">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h4 class="font-display font-bold text-sm">3D Spending Heatmap</h4>
+              <div class="themed-sub p-1 rounded-xl inline-flex gap-1">
+                <button id="hm-day-btn" onclick="setHeatmapPeriod('day')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-blue-600 text-white">Per Day</button>
+                <button id="hm-month-btn" onclick="setHeatmapPeriod('month')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold text-muted">Per Month</button>
+              </div>
+            </div>
+            <div class="rounded-2xl bg-slate-950/95 border border-[var(--border)] min-h-[205px] flex items-center justify-center overflow-hidden p-1">
+              <img id="user-heatmap-img" class="hidden w-full rounded-xl" alt="3D Spending Heatmap" />
+              <div id="user-heatmap-placeholder" class="text-[11px] text-slate-400 text-center p-4">Start <code>uvicorn main:app --reload</code> for live 3D Matplotlib Heatmap.</div>
+            </div>
+          </div>
+
+          <div class="themed-card rounded-3xl p-5">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="font-display font-bold text-sm">Spending Curve</h4>
+              <div class="themed-sub p-1 rounded-xl inline-flex gap-1">
+                <button id="cv-day-btn" onclick="setCurvePeriod('day')" class="px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-blue-600 text-white">Per Day</button>
+                <button id="cv-month-btn" onclick="setCurvePeriod('month')" class="px-2.5 py-0.5 rounded-lg text-[10px] font-bold text-muted">Per Month</button>
+              </div>
+            </div>
+            <canvas id="cust-analytics-chart" height="125"></canvas>
+          </div>
+
+          <div class="themed-card rounded-3xl p-5">
+            <div class="flex items-center justify-between mb-3"><h3 class="font-display font-bold text-sm">Recent Activity</h3><span class="text-[11px] text-muted" id="tx-count-label">100 records</span></div>
+            <div id="cust-tx-list" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- B. PAYCENT-INSPIRED COMPANY CONSOLE -->
+    <main id="view-analyst" class="hidden flex-1 max-w-[1440px] w-full mx-auto p-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <aside class="lg:col-span-2 themed-card rounded-3xl p-4 flex flex-col justify-between gap-6">
+          <div class="space-y-1.5">
+            <div class="px-2 pb-3 mb-2 border-b border-[var(--border)] flex items-center gap-2 font-display font-extrabold text-sm">
+              <span class="w-6 h-6 rounded-lg bg-blue-600 text-white inline-flex items-center justify-center text-xs">S</span> Sentra Ops
+            </div>
+            <div id="st-overview" class="sidebar-item active" onclick="setOpsSection('overview')">🏠 Overview</div>
+            <div id="st-customers" class="sidebar-item" onclick="setOpsSection('customers')">👥 Customers</div>
+            <div id="st-scanner" class="sidebar-item" onclick="setOpsSection('scanner')">🕵️ Invisible Scanner</div>
+            <div class="sidebar-item" onclick="exportCSV()">📊 Export CSV</div>
+          </div>
+          <div class="themed-sub rounded-2xl p-3.5 text-center space-y-2">
+            <div class="text-xl">🚨</div>
+            <div class="text-[11px] font-bold">Live Alert Demo</div>
+            <button onclick="fireCinematicAttack(null)" class="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold">Trigger Alert Now</button>
+          </div>
+        </aside>
+
+        <!-- OVERVIEW TAB -->
+        <div id="ops-sec-overview" class="lg:col-span-7 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-display font-extrabold text-xl">Company Console</h2>
+            <input id="ops-search" oninput="renderOpsTable()" placeholder="Search ID or payee..." class="themed-input px-4 py-2 rounded-full text-xs w-56 outline-none" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="themed-card rounded-2xl p-4 border-t-2 border-t-blue-500"><div class="text-[11px] text-muted">Total Monitored</div><div class="font-display font-extrabold text-2xl mt-1" id="kpi-total">100</div></div>
+            <div class="themed-card rounded-2xl p-4 border-t-2 border-t-amber-500"><div class="text-[11px] text-muted">Soft Verify Queue</div><div class="font-display font-extrabold text-2xl text-amber-400 mt-1" id="kpi-paused">0</div></div>
+            <div class="themed-card rounded-2xl p-4 border-t-2 border-t-rose-500"><div class="text-[11px] text-muted">Blocked Attacks</div><div class="font-display font-extrabold text-2xl text-rose-400 mt-1" id="kpi-blocked">0</div></div>
+          </div>
+          <div class="themed-card rounded-3xl p-5">
+            <div class="flex items-center justify-between mb-3"><h3 class="font-display font-bold text-sm">Transaction Reports</h3><span class="px-2.5 py-1 rounded-full themed-sub text-[10px] font-bold">Monthly</span></div>
+            <canvas id="ops-bar-chart" height="140"></canvas>
+          </div>
+          <div class="themed-card rounded-3xl p-5 overflow-x-auto">
+            <h3 class="font-display font-bold text-sm mb-3">Recent Transactions</h3>
+            <table class="w-full text-left text-xs border-collapse">
+              <thead><tr class="text-muted border-b border-[var(--border)]"><th class="py-2 pr-3">ID / Payee</th><th class="py-2 pr-3">Amount</th><th class="py-2 pr-3">Risk</th><th class="py-2 pr-3">Status</th><th class="py-2">Action</th></tr></thead>
+              <tbody id="ops-table" class="divide-y divide-[var(--border)]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- CUSTOMERS TAB -->
+        <div id="ops-sec-customers" class="hidden lg:col-span-7 space-y-5">
+          <h2 class="font-display font-extrabold text-xl">Customer Directory &amp; KYC</h2>
+          <div class="themed-card rounded-3xl p-5 overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead><tr class="text-muted border-b border-[var(--border)]"><th class="py-2 pr-3">Customer</th><th class="py-2 pr-3">Account</th><th class="py-2 pr-3">Cards Held</th><th class="py-2 pr-3">KYC Status</th><th class="py-2">Signature ID</th></tr></thead>
+              <tbody class="divide-y divide-[var(--border)]">
+                <tr><td class="py-3 pr-3 font-bold">Priya Nair</td><td class="py-3 pr-3">AC ••4829</td><td class="py-3 pr-3">Debit, Credit, Travel</td><td class="py-3 pr-3"><span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold text-[10px]">Verified</span></td><td class="py-3 font-mono text-[10px]">SIG-NV-4829</td></tr>
+                <tr><td class="py-3 pr-3 font-bold">Karthik R</td><td class="py-3 pr-3">AC ••3391</td><td class="py-3 pr-3">Rewards Credit</td><td class="py-3 pr-3"><span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold text-[10px]">Verified</span></td><td class="py-3 font-mono text-[10px]">SIG-NV-3391</td></tr>
+                <tr><td class="py-3 pr-3 font-bold">Aarav Traders</td><td class="py-3 pr-3">AC ••9012</td><td class="py-3 pr-3">Travel Virtual, Biz Debit</td><td class="py-3 pr-3"><span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold text-[10px]">Re-KYC Due</span></td><td class="py-3 font-mono text-[10px]">SIG-NV-9012</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- INVISIBLE SCANNER TAB (SECRET PHONE TRIGGER QR + LOG) -->
+        <div id="ops-sec-scanner" class="hidden lg:col-span-7 space-y-5">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div><h2 class="font-display font-extrabold text-xl">Invisible Attack Scanner</h2><p class="text-xs text-muted">Scan the secret QR with your phone on same Wi-Fi to trigger a cinematic attack alert!</p></div>
+            <button onclick="fireCinematicAttack(null)" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">🚨 Fire Demo Alert</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="themed-card rounded-3xl p-5 text-center space-y-3">
+              <div class="text-xs font-bold text-rose-400 uppercase tracking-wider">Secret Phone Trigger QR</div>
+              <div class="bg-white p-2.5 rounded-2xl inline-block"><img id="secret-qr-img" class="w-36 h-36" alt="Secret Attack QR" /></div>
+              <div class="text-[10px] text-muted">Point your phone camera here → triggers <strong>/trigger-attack</strong></div>
+            </div>
+            <div class="themed-card rounded-3xl p-5 space-y-2">
+              <div class="text-xs font-bold text-emerald-400">● Stealth Polling Active (2s)</div>
+              <div id="stealth-log" class="themed-sub rounded-2xl p-3 h-44 overflow-y-auto font-mono text-[10px] space-y-1.5">
+                <div class="text-emerald-400">[READY] Listening for external phone triggers...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT SIDEBAR (CLEAN — NO EXTRA BUTTONS ON CARD) -->
+        <div class="lg:col-span-3 space-y-5">
+          <div class="themed-card rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between"><h4 class="font-display font-bold text-sm">Protected Card</h4><span class="text-[10px] font-bold text-emerald-400">Active</span></div>
+            <div class="paycent-card space-y-5">
+              <div class="flex justify-between text-[11px] font-bold opacity-90"><span>SENTRA SHIELD</span><span>••••</span></div>
+              <div class="font-mono text-sm tracking-widest">6219 8610 2888 4829</div>
+              <div class="flex justify-between text-[10px] opacity-90"><span id="pc-holder">Priya Nair</span><span>12/2028</span></div>
+            </div>
+          </div>
+          <div class="themed-card rounded-3xl p-5">
+            <div class="flex items-center justify-between mb-3"><h4 class="font-display font-bold text-sm">Risk Breakdown</h4><span class="text-[10px] text-muted font-bold">Live</span></div>
+            <canvas id="ops-chart" height="210"></canvas>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- FLOATING OPENAI NOVA AI BUBBLE -->
+  <button id="ai-fab" onclick="document.getElementById('ai-drawer').classList.toggle('hidden')" class="ai-fab hidden" title="Ask Nova AI"><span class="text-2xl">✨</span></button>
+  <div id="ai-drawer" class="hidden fixed bottom-24 right-6 z-50 w-80 sm:w-96 themed-card rounded-3xl shadow-2xl p-4 flex flex-col">
+    <div class="flex items-center justify-between border-b border-[var(--border)] pb-2 mb-2">
+      <div><h3 class="font-display font-extrabold text-sm">Nova AI Assistant</h3><p class="text-[10px] text-emerald-400 font-bold">Powered by OpenAI</p></div>
+      <button onclick="document.getElementById('ai-drawer').classList.add('hidden')" class="text-xs font-bold text-muted">✕</button>
+    </div>
+    <div id="chat-box" class="themed-sub h-56 overflow-y-auto rounded-2xl p-3 space-y-2 mb-2.5 text-xs">
+      <div class="themed-card rounded-xl p-2.5">Hi! Ask me about your balance, blocked attacks, or fraud analytics!</div>
+    </div>
+    <form onsubmit="askNova(event)" class="flex gap-2">
+      <input id="chat-input" placeholder="Ask Nova anything..." class="themed-input flex-1 px-3 py-2 rounded-xl text-xs outline-none" />
+      <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs">Send</button>
+    </form>
+  </div>
+
+  <!-- TRUSTED PAYEE QR CODE MODAL (OPENS AUTO-FILLED STRIPE CHECKOUT!) -->
+  <div id="qr-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="themed-card rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-emerald-400">Scan to Auto-Pay</span>
+        <button onclick="document.getElementById('qr-modal').classList.add('hidden')" class="text-xs font-bold text-muted">✕</button>
+      </div>
+      <h3 id="qr-name" class="font-display font-extrabold text-lg">Payee</h3>
+      <div class="bg-white p-3 rounded-2xl inline-block"><img id="qr-img" class="w-44 h-44" alt="UPI Stripe QR" /></div>
+      <p id="qr-upi" class="text-xs font-mono text-muted"></p>
+      <button onclick="document.getElementById('qr-modal').classList.add('hidden')" class="w-full py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs">Close</button>
+    </div>
+  </div>
+
+  <!-- ANALYST 3D FORENSIC DRAWER -->
+  <div id="case-drawer-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex justify-end" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="themed-card w-full max-w-xl h-screen overflow-y-auto p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+        <div><span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">3D Hidden Network Forensics</span><h3 id="case-title" class="font-display font-extrabold text-lg">TX-1000</h3></div>
+        <button onclick="document.getElementById('case-drawer-backdrop').classList.add('hidden')" class="themed-sub px-2.5 py-1 rounded-lg text-xs font-bold">✕</button>
+      </div>
+      <div class="themed-sub rounded-2xl p-3 space-y-2">
+        <div class="flex items-center justify-between px-1"><span class="text-[11px] font-bold">Hidden Mule &amp; Signal Graph</span><span class="text-[10px] font-bold text-emerald-400">● Auto-Loaded</span></div>
+        <img id="matplotlib-img" class="hidden w-full rounded-xl border border-slate-700" alt="Matplotlib 3D Forensic Network" />
+        <canvas id="network-3d-canvas" width="520" height="230" class="w-full h-[230px] rounded-xl bg-slate-950 block"></canvas>
+      </div>
+      <div id="case-report-body" class="text-xs space-y-2 leading-relaxed"></div>
+      <div class="grid grid-cols-3 gap-2.5 pt-2">
+        <button onclick="resolveCase('completed')" class="py-3 rounded-xl bg-emerald-600 text-white font-bold text-xs">✓ Approve</button>
+        <button onclick="pushSoftVerifyToCustomer()" class="py-3 rounded-xl bg-amber-600 text-white font-bold text-xs">📱 Soft Verify</button>
+        <button onclick="resolveCase('blocked')" class="py-3 rounded-xl bg-rose-600 text-white font-bold text-xs">🚫 Block</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEFERRED SOFT VERIFY POP-UP -->
+  <div id="soft-verify-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="themed-card rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl space-y-4">
+      <div class="text-3xl">🛡️</div><h3 class="font-display font-extrabold text-lg">Quick Safety Check</h3>
+      <p id="sv-desc" class="text-xs text-muted"></p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="customerVerifyResponse(true)" class="py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs">✓ Yes, it's me</button>
+        <button onclick="customerVerifyResponse(false)" class="py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs">Not me, block</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREMIUM RECEIPT MODAL -->
+  <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="themed-card rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl space-y-4">
+      <div id="rc-icon" class="text-4xl">✅</div>
+      <h3 id="rc-title" class="font-display font-extrabold text-xl">Payment Successful!</h3>
+      <div id="rc-amt" class="font-display font-extrabold text-3xl text-emerald-400">₹0</div>
+      <p id="rc-msg" class="text-xs text-muted"></p>
+      <div id="rc-utr" class="themed-sub rounded-xl p-2 font-mono text-[10px] break-all"></div>
+      <button onclick="document.getElementById('receipt-modal').classList.add('hidden')" class="w-full py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs">Done</button>
+    </div>
+  </div>
+
+  <div id="toast-box" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2"></div>
+
+  <script>
+    const BACKEND_URL = 'http://127.0.0.1:8000';
+    let isCustomerLoggedIn = false, isAnalystLoggedIn = false;
+    let currentRole = 'customer', isDark = true, pasteFlag = false;
+    let heatmapPeriod = 'day', curvePeriod = 'day', pendingSoftVerifyTxId = null;
+    let customer = { name:'Priya Nair', email:'priya@novapay.in', account:'AC ••4829' };
+    let analyst = { name:'Kavya Rao', id:'SNT-204', email:'kavya@sentra.ai' };
+    let activeCaseId = null, lastAlertId = null, custChart = null, opsChart = null, opsBarChart = null;
+    let loginSigDrawn = false, clickTimer = null, lockedCardIdx = 0;
+
+    let cards = [
+      { id:'c1', label:'Platinum Debit', last4:'4829', balance:245800, bg:'card-bg-debit' },
+      { id:'c2', label:'Rewards Credit', last4:'7710', balance:115412, bg:'card-bg-credit' },
+      { id:'c3', label:'Travel Virtual', last4:'9012', balance:48658, bg:'card-bg-travel' }
+    ];
+    let activeCardIdx = 0;
+
+    let trustedPayees = [
+      { name:'Priya Nair', upi:'priya@okaxis', defaultAmt:850, emoji:'👩', trusted:true },
+      { name:'Karthik R', upi:'karthik@ybl', defaultAmt:1200, emoji:'👨', trusted:true },
+      { name:'Swiggy', upi:'swiggy@icici', defaultAmt:480, emoji:'🍔', trusted:true },
+      { name:'Cafe Bloom', upi:'cafebloom@okaxis', defaultAmt:320, emoji:'☕', trusted:true }
+    ];
+
+    const MERCHANTS = [['Swiggy','swiggy@icici'],['Zomato','zomato@hdfc'],['Amazon IN','amazon@apl'],['Netflix','netflix@okaxis'],['Uber','uber@axis'],['BookHaven','books@paytm'],['Cafe Bloom','cafebloom@okaxis'],['CloudCorp','cloud@icici']];
+    let transactions = Array.from({ length: 100 }, (_, i) => {
+      const m = MERCHANTS[i % MERCHANTS.length];
+      const risk = i % 17 === 0 ? 89 : i % 9 === 0 ? 66 : 6 + (i * 7) % 24;
+      const status = risk >= 85 ? 'blocked' : risk >= 60 ? 'paused' : 'completed';
+      return { id:`TX-${1000+i}`, recipient:m[0], upi:m[1], amount:[480,1850,620,3200,940,2400,410,5600,1120,2890][i%10]+(i*17)%350, risk, status, sigMatch:risk>=85?'41% (Mismatch)':risk>=60?'72% (Review)':'96% (Verified)', utr:`UTR-${(1000000000+i*7919).toString(16).toUpperCase()}` };
+    });
+
+    function escapeHTML(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+    async function sha256Utr(d) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(d)));
+      return 'UTR-' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 10).toUpperCase();
+    }
+
+    function wireCanvas(id, onDraw) {
+      const c = document.getElementById(id), ctx = c.getContext('2d'); let down = false;
+      c.addEventListener('pointerdown', e => { down=true; onDraw(true); ctx.beginPath(); ctx.moveTo(e.offsetX, e.offsetY); });
+      c.addEventListener('pointermove', e => { if(!down) return; ctx.lineWidth=2.4; ctx.strokeStyle=isDark?'#60a5fa':'#0f172a'; ctx.lineTo(e.offsetX, e.offsetY); ctx.stroke(); });
+      window.addEventListener('pointerup', () => down=false);
+      return () => { ctx.clearRect(0, 0, c.width, c.height); onDraw(false); };
+    }
+    const clearLoginSig = wireCanvas('login-sig-canvas', v => loginSigDrawn = v);
+
+    /* PROFILE DROPDOWN LOGIC (Protects both Customer & Analyst sessions) */
+    function toggleProfileDropdown(e) {
+      e.stopPropagation();
+      updateProfileDropdown();
+      document.getElementById('profile-dropdown').classList.toggle('hidden');
+    }
+    window.addEventListener('click', () => {
+      const dd = document.getElementById('profile-dropdown');
+      if (dd) dd.classList.add('hidden');
+    });
+    function updateProfileDropdown() {
+      const isOps = currentRole === 'analyst';
+      const name = isOps ? analyst.name : customer.name;
+      const initial = (name || 'U').charAt(0).toUpperCase();
+      document.getElementById('prof-avatar').textContent = initial;
+      document.getElementById('pd-avatar').textContent = initial;
+      document.getElementById('prof-short-name').textContent = name;
+      document.getElementById('pd-name').textContent = name;
+      document.getElementById('pd-role').textContent = isOps ? 'Protected Analyst (Ops)' : 'Verified Customer';
+      document.getElementById('pd-role').className = isOps
+        ? 'text-[10px] font-bold uppercase tracking-wider text-amber-400'
+        : 'text-[10px] font-bold uppercase tracking-wider text-emerald-400';
+      document.getElementById('pd-email').textContent = isOps ? analyst.email : customer.email;
+      document.getElementById('pd-meta').textContent = isOps ? `Badge: ${analyst.id}` : customer.account;
+    }
+
+    /* REAL SECURITY SYSTEM KLAXON ALARM (Plays on both click & phone QR trigger) */
+    let alertAudioCtx = null;
+    let alertLoopTimer = null;
+
+    function playAlertSiren() {
+      stopAlertSiren();
+      try {
+        alertAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (alertAudioCtx.state === 'suspended') alertAudioCtx.resume();
+
+        const triggerKlaxon = () => {
+          const now = alertAudioCtx.currentTime;
+
+          // Primary Bank-Vault / Security Klaxon (Alternating high-low piercing tone)
+          [0, 0.22].forEach((offset, i) => {
+            const osc = alertAudioCtx.createOscillator();
+            const gain = alertAudioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(i === 0 ? 960 : 720, now + offset);
+            gain.gain.setValueAtTime(0.001, now + offset);
+            gain.gain.linearRampToValueAtTime(0.24, now + offset + 0.02);
+            gain.gain.setValueAtTime(0.24, now + offset + 0.18);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.21);
+            osc.connect(gain);
+            gain.connect(alertAudioCtx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.22);
+          });
+
+          // Low Sub-Bass Security Pulse
+          const sub = alertAudioCtx.createOscillator();
+          const subGain = alertAudioCtx.createGain();
+          sub.type = 'square';
+          sub.frequency.setValueAtTime(95, now);
+          subGain.gain.setValueAtTime(0.14, now);
+          subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          sub.connect(subGain);
+          subGain.connect(alertAudioCtx.destination);
+          sub.start(now);
+          sub.stop(now + 0.44);
+        };
+
+        triggerKlaxon();
+        alertLoopTimer = setInterval(triggerKlaxon, 520);
+      } catch (e) {
+        console.warn('Click anywhere on the page once to unlock alarm audio.', e);
+      }
+    }
+
+    function stopAlertSiren() {
+      if (alertLoopTimer) { clearInterval(alertLoopTimer); alertLoopTimer = null; }
+      if (alertAudioCtx) { alertAudioCtx.close().catch(() => {}); alertAudioCtx = null; }
+    }
+
+    /* POLL BACKEND FOR EXTERNAL-PHONE STEALTH ATTACKS (Every 2s) */
+    setInterval(async () => {
+      if (currentRole !== 'analyst') return;
+      try {
+        const res = await fetch(`${BACKEND_URL}/poll-attack`);
+        const d = await res.json();
+        if (d.attack) fireCinematicAttack(d.attack);
+      } catch {}
+    }, 2000);
+
+    function fireCinematicAttack(atkObj) {
+      const atk = atkObj || {
+        id: 'ATK-' + Math.floor(8000 + Math.random()*999),
+        recipient: 'Unknown Mule #99', upi: 'mule99@fastpay',
+        amount: 18500, risk: 96, status: 'blocked',
+        sigMatch: '14% (Bot Spoof)', utr: 'UTR-STEALTH-' + Math.floor(100000 + Math.random()*899999)
+      };
+      transactions.unshift(atk);
+      lastAlertId = atk.id;
+      const log = document.getElementById('stealth-log');
+      if (log) log.innerHTML = `<div class="text-rose-400">[CINEMATIC ALERT] ${atk.id} • ₹${atk.amount} • Risk ${atk.risk}/100 BLOCKED</div>` + log.innerHTML;
+      document.getElementById('cine-sub').textContent = `${atk.recipient} attempted ₹${atk.amount.toLocaleString('en-IN')} extraction via bot paste & proxy IP.`;
+      document.getElementById('cine-meta').textContent = `ID: ${atk.id} • RISK SCORE: ${atk.risk}/100 • STATUS: BLOCKED`;
+      document.getElementById('cinematic-overlay').classList.remove('hidden');
+      playAlertSiren();
+      render();
+    }
+
+    function dismissCinematicAlert() {
+      stopAlertSiren();
+      document.getElementById('cinematic-overlay').classList.add('hidden');
+      if (lastAlertId) openCase(lastAlertId);
+    }
+
+    /* DIRECT STRIPE CHECKOUT (NO EXTRA MODAL!) */
+    async function goDirectToStripe(e) {
+      e.preventDefault();
+      const recipient = document.getElementById('tx-recipient').value.trim();
+      const upi = document.getElementById('tx-upi').value.trim();
+      const amount = Number(document.getElementById('tx-amt').value);
+      toast(`Creating Stripe Checkout for ₹${amount.toLocaleString('en-IN')}...`, 'info');
+      let checkoutUrl = 'https://buy.stripe.com/test_fZu3cv3xf4UR92lf9XaAw02';
+      try {
+        const res = await fetch(`${BACKEND_URL}/create-checkout`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recipient, upi, amount })
+        });
+        const d = await res.json();
+        if (d.url) checkoutUrl = d.url;
+      } catch {}
+      window.open(checkoutUrl, '_blank', 'noopener,noreferrer');
+
+      const id = 'TX-' + Math.floor(2000 + Math.random()*999);
+      const utr = await sha256Utr({ id, recipient, upi, amount });
+      let risk = pasteFlag ? 58 : 12, status = pasteFlag ? 'paused' : 'completed';
+      try {
+        const sr = await fetch(`${BACKEND_URL}/score`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recipient, upi, amount, paste_speed_ms: pasteFlag ? 80 : 900, id, sig_match: '97% (Matched)', utr })
+        });
+        const ml = await sr.json(); risk = ml.risk_score; status = ml.status;
+      } catch {}
+      transactions.unshift({ id, recipient, upi, amount, risk, status, sigMatch: '97% (Matched)', utr });
+      if (status === 'completed') cards[lockedCardIdx].balance -= amount;
+      pasteFlag = false; document.getElementById('send-form').reset(); render();
+      document.getElementById('rc-icon').textContent = status === 'completed' ? '✅' : '🛡️';
+      document.getElementById('rc-amt').textContent = `₹${amount.toLocaleString('en-IN')}`;
+      document.getElementById('rc-title').textContent = status === 'completed' ? 'Payment Sent to Stripe!' : 'Held for Review';
+      document.getElementById('rc-msg').textContent = `To ${recipient} (${upi}) • Complete checkout in the Stripe tab.`;
+      document.getElementById('rc-utr').textContent = `SHA-256 Proof: ${utr}`;
+      document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+
+    function onDeckSingleClick() { if (clickTimer) return; clickTimer = setTimeout(() => { clickTimer=null; activeCardIdx=(activeCardIdx+1)%cards.length; renderCardDeck(); }, 240); }
+    function onDeckDoubleClick(e) { e.stopPropagation(); if (clickTimer) { clearTimeout(clickTimer); clickTimer=null; } lockedCardIdx = activeCardIdx; renderCardDeck(); toast(`Locked ${cards[lockedCardIdx].label}`, 'success'); }
+    function renderCardDeck() {
+      document.getElementById('card-deck').innerHTML = cards.map((c, idx) => {
+        const pos = (idx - activeCardIdx + cards.length) % cards.length, isLocked = idx === lockedCardIdx;
+        return `<div class="deck-card ${c.bg} pos-${pos} ${isLocked && pos===0 ? 'locked-pay' : ''}">
+          <div class="flex justify-between text-xs"><span class="font-bold tracking-widest opacity-90">NOVAPAY ${escapeHTML(c.label.toUpperCase())}</span><span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold">${isLocked?'Locked ✓':'Click to cycle'}</span></div>
+          <div><div class="text-[11px] opacity-80">Balance</div><div class="font-display font-extrabold text-3xl">₹${c.balance.toLocaleString('en-IN')}.00</div></div>
+          <div class="flex justify-between text-xs"><span class="font-bold">${escapeHTML(customer.name.toUpperCase())}</span><span class="font-mono">•••• ${c.last4}</span></div>
+        </div>`;
+      }).join('');
+      const l = cards[lockedCardIdx];
+      document.getElementById('selected-card-pill').textContent = `Active: ••${l.last4}`;
+      document.getElementById('paying-card-text').textContent = `${l.label} ••${l.last4}`;
+    }
+
+    function renderTrustedPayees() {
+      const el = document.getElementById('trusted-payees-grid'); if (!el) return;
+      el.innerHTML = trustedPayees.map((p, i) => `
+        <div class="themed-sub min-w-[106px] rounded-2xl p-2.5 flex flex-col items-center gap-1 relative shrink-0 border ${p.trusted ? 'border-emerald-500/40' : 'border-[var(--border)]'}">
+          <button type="button" onclick="openQrModal(${i})" title="Scan to auto-fill Stripe amount" class="absolute top-1.5 left-1.5 text-[10px] bg-blue-500/20 text-blue-300 px-1 rounded">QR</button>
+          <button type="button" onclick="toggleTrust(${i})" class="absolute top-1.5 right-1.5 text-[10px]">${p.trusted ? '✅' : '⚪'}</button>
+          <button type="button" onclick="autofillPayee(${i})" class="flex flex-col items-center gap-0.5 w-full mt-2">
+            <span class="text-xl">${p.emoji}</span>
+            <span class="text-[11px] font-bold truncate max-w-[85px]">${escapeHTML(p.name)}</span>
+            <span class="text-[9px] text-muted">₹${p.defaultAmt}</span>
+          </button>
+        </div>`).join('');
+    }
+    function openQrModal(idx) {
+      const p = trustedPayees[idx];
+      const payUrl = `${BACKEND_URL}/pay?name=${encodeURIComponent(p.name)}&upi=${encodeURIComponent(p.upi)}&amount=${p.defaultAmt}`;
+      document.getElementById('qr-name').textContent = p.name;
+      document.getElementById('qr-upi').textContent = `Auto-fills ₹${p.defaultAmt} in Stripe Checkout`;
+      document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(payUrl)}`;
+      document.getElementById('qr-modal').classList.remove('hidden');
+    }
+    function autofillPayee(idx) { const p = trustedPayees[idx]; document.getElementById('tx-recipient').value=p.name; document.getElementById('tx-upi').value=p.upi; document.getElementById('tx-amt').value=p.defaultAmt; pasteFlag=false; toast(`Autofilled ${p.name} (₹${p.defaultAmt})`, 'success'); }
+    function toggleTrust(idx) { trustedPayees[idx].trusted=!trustedPayees[idx].trusted; renderTrustedPayees(); }
+    function addTrustedPayee() { const n=prompt('Friend Name:'); if(!n) return; const u=prompt('UPI ID:',`${n.toLowerCase().replace(/\s+/g,'')}@okaxis`); const a=Number(prompt('Default Amount (₹):','500'))||500; trustedPayees.unshift({name:n.trim(),upi:(u||'').trim(),defaultAmt:a,emoji:'🤝',trusted:true}); renderTrustedPayees(); }
+
+    function setOpsSection(sec) {
+      ['overview','customers','scanner'].forEach(k => {
+        document.getElementById(`ops-sec-${k}`).classList.toggle('hidden', k !== sec);
+        document.getElementById(`st-${k}`).className = k === sec ? 'sidebar-item active' : 'sidebar-item';
+      });
+      if (sec === 'scanner') {
+        const triggerUrl = `${BACKEND_URL}/trigger-attack?amount=18500`;
+        document.getElementById('secret-qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(triggerUrl)}`;
+      }
+    }
+
+    function setHeatmapPeriod(p) { heatmapPeriod=p; document.getElementById('hm-day-btn').className=p==='day'?'px-2.5 py-1 rounded-lg text-[10px] font-bold bg-blue-600 text-white':'px-2.5 py-1 rounded-lg text-[10px] font-bold text-muted'; document.getElementById('hm-month-btn').className=p==='month'?'px-2.5 py-1 rounded-lg text-[10px] font-bold bg-blue-600 text-white':'px-2.5 py-1 rounded-lg text-[10px] font-bold text-muted'; loadUserHeatmap3D(); }
+    function setCurvePeriod(p) { curvePeriod=p; document.getElementById('cv-day-btn').className=p==='day'?'px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-blue-600 text-white':'px-2.5 py-0.5 rounded-lg text-[10px] font-bold text-muted'; document.getElementById('cv-month-btn').className=p==='month'?'px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-blue-600 text-white':'px-2.5 py-0.5 rounded-lg text-[10px] font-bold text-muted'; renderCustChart(); }
+    async function loadUserHeatmap3D() { try { const r=await fetch(`${BACKEND_URL}/heatmap3d?period=${heatmapPeriod}`); const d=await r.json(); document.getElementById('user-heatmap-img').src=d.image; document.getElementById('user-heatmap-img').classList.remove('hidden'); document.getElementById('user-heatmap-placeholder').classList.add('hidden'); } catch {} }
+
+    function setLoginTab(tab) { const isOps=tab==='analyst'; document.getElementById('form-login-customer').classList.toggle('hidden',isOps); document.getElementById('form-login-analyst').classList.toggle('hidden',!isOps); document.getElementById('ltab-customer').className=!isOps?'py-2.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow':'py-2.5 rounded-xl text-xs font-bold text-muted'; document.getElementById('ltab-analyst').className=isOps?'py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow':'py-2.5 rounded-xl text-xs font-bold text-muted'; }
+    function autoFill(role) { if(role==='customer'){document.getElementById('c-name').value='Priya Nair';document.getElementById('c-email').value='priya@novapay.in';document.getElementById('c-pin').value='246810';}else{document.getElementById('a-name').value='Kavya Rao';document.getElementById('a-id').value='SNT-204';document.getElementById('a-key').value='SENTRA-SSO-99';} }
+    function handleLogin(e, role) { e.preventDefault(); if(role==='customer'){customer.name=document.getElementById('c-name').value.trim();customer.email=document.getElementById('c-email').value.trim();isCustomerLoggedIn=true;}else{if(!loginSigDrawn)return toast('Draw your digital signature first.','warn');analyst.name=document.getElementById('a-name').value.trim();analyst.id=document.getElementById('a-id').value.trim();isAnalystLoggedIn=true;} document.getElementById('login-screen').classList.add('hidden'); document.getElementById('app').classList.remove('hidden'); document.getElementById('ai-fab').classList.remove('hidden'); switchRole(role); }
+    function switchRole(role) {
+      if(role==='analyst'&&!isAnalystLoggedIn){document.getElementById('app').classList.add('hidden');document.getElementById('login-screen').classList.remove('hidden');setLoginTab('analyst');return toast('Analyst login required.','warn');}
+      if(role==='customer'&&!isCustomerLoggedIn){document.getElementById('app').classList.add('hidden');document.getElementById('login-screen').classList.remove('hidden');setLoginTab('customer');return;}
+      currentRole=role; const isOps=role==='analyst';
+      document.getElementById('view-customer').classList.toggle('hidden',isOps);
+      document.getElementById('view-analyst').classList.toggle('hidden',!isOps);
+      document.getElementById('nav-cust').className=!isOps?'px-3.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white relative':'px-3.5 py-1 rounded-lg text-xs font-bold text-muted relative';
+      document.getElementById('nav-ops').className=isOps?'px-3.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white inline-flex items-center gap-1.5':'px-3.5 py-1 rounded-lg text-xs font-bold text-muted inline-flex items-center gap-1.5';
+      document.getElementById('pc-holder').textContent=customer.name;
+      render();
+      if(!isOps){loadUserHeatmap3D();if(pendingSoftVerifyTxId){const t=transactions.find(x=>x.id===pendingSoftVerifyTxId);if(t){document.getElementById('sv-desc').innerHTML=`Did you authorize <strong>₹${t.amount.toLocaleString('en-IN')}</strong> to <strong>${escapeHTML(t.recipient)}</strong>?`;document.getElementById('soft-verify-modal').classList.remove('hidden');}document.getElementById('cust-notif-dot').classList.add('hidden');}}
+    }
+    function logout(){stopAlertSiren();document.getElementById('profile-dropdown').classList.add('hidden');if(currentRole==='customer')isCustomerLoggedIn=false;else isAnalystLoggedIn=false;document.getElementById('app').classList.add('hidden');document.getElementById('ai-fab').classList.add('hidden');document.getElementById('login-screen').classList.remove('hidden');}
+    function toggleTheme(){isDark=!isDark;document.body.classList.toggle('dark-theme',isDark);document.getElementById('theme-btn').textContent=isDark?'☀️ Light':'🌙 Dark';render();}
+    function flagPaste(){pasteFlag=true;}
+
+    function draw3DNetwork(riskScore){const c=document.getElementById('network-3d-canvas'),ctx=c.getContext('2d'),w=c.width,h=c.height;const n=[{x:65,y:115,label:'Device',color:'#60a5fa'},{x:175,y:60,label:riskScore>=60?'Paste/Bot':'Rhythm OK',color:riskScore>=60?'#fbbf24':'#34d399'},{x:185,y:170,label:'Sig Check',color:'#818cf8'},{x:325,y:115,label:riskScore>=80?'Mule Relay':'NPCI Rail',color:riskScore>=80?'#f87171':'#38bdf8'},{x:450,y:115,label:'Sentra AI',color:'#10b981'}];ctx.clearRect(0,0,w,h);[[0,1],[0,2],[1,3],[2,3],[3,4]].forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(n[a].x,n[a].y);ctx.lineTo(n[b].x,n[b].y);ctx.strokeStyle='rgba(148,163,184,0.5)';ctx.lineWidth=1.8;ctx.stroke();});n.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,11,0,Math.PI*2);ctx.fillStyle=p.color;ctx.fill();ctx.fillStyle='#f8fafc';ctx.font='bold 11px Inter';ctx.textAlign='center';ctx.fillText(p.label,p.x,p.y+24);});}
+    async function loadMatplotlib3D(){const t=transactions.find(x=>x.id===activeCaseId);if(!t)return;try{const r=await fetch(`${BACKEND_URL}/plot3d?tx_id=${t.id}&risk=${t.risk}&amount=${t.amount}`);const d=await r.json();const img=document.getElementById('matplotlib-img');img.src=d.image;img.classList.remove('hidden');document.getElementById('network-3d-canvas').classList.add('hidden');}catch{document.getElementById('matplotlib-img').classList.add('hidden');document.getElementById('network-3d-canvas').classList.remove('hidden');draw3DNetwork(t.risk);}}
+    function openCase(id){activeCaseId=id;const t=transactions.find(x=>x.id===id);if(!t)return;document.getElementById('case-title').textContent=`${t.id} — ${t.recipient} (₹${t.amount.toLocaleString('en-IN')})`;document.getElementById('case-report-body').innerHTML=`<div class="themed-sub p-3.5 rounded-xl space-y-1"><div><strong>UPI ID:</strong> ${escapeHTML(t.upi)}</div><div><strong>Risk Score:</strong> ${t.risk}/100</div><div><strong>Signature Match:</strong> ${escapeHTML(t.sigMatch)}</div><div><strong>SHA-256 UTR:</strong> <code>${escapeHTML(t.utr)}</code></div></div>`;document.getElementById('case-drawer-backdrop').classList.remove('hidden');loadMatplotlib3D();}
+    function resolveCase(s){const t=transactions.find(x=>x.id===activeCaseId);if(t){t.status=s;render();}document.getElementById('case-drawer-backdrop').classList.add('hidden');toast(s==='completed'?'Approved.':'Blocked permanently.',s==='completed'?'success':'warn');}
+    function pushSoftVerifyToCustomer(){const t=transactions.find(x=>x.id===activeCaseId);if(!t)return;t.status='paused';pendingSoftVerifyTxId=t.id;document.getElementById('cust-notif-dot').classList.remove('hidden');document.getElementById('case-drawer-backdrop').classList.add('hidden');render();toast('Soft Verify pushed! Toggle to Customer tab.','info');}
+    function customerVerifyResponse(ok){document.getElementById('soft-verify-modal').classList.add('hidden');const t=transactions.find(x=>x.id===pendingSoftVerifyTxId);if(t){t.status=ok?'completed':'blocked';render();}pendingSoftVerifyTxId=null;toast(ok?'Verified! Payment completed.':'Blocked safely.',ok?'success':'warn');}
+
+    async function askNova(e){e.preventDefault();const inp=document.getElementById('chat-input'),q=inp.value.trim();if(!q)return;const box=document.getElementById('chat-box');box.innerHTML+=`<div class="bg-blue-600 text-white rounded-xl p-2 ml-auto max-w-[85%]">${escapeHTML(q)}</div>`;inp.value='';const ctx=`Customer:${customer.name}, Balance:₹${cards[lockedCardIdx].balance}, TotalTX:${transactions.length}, Blocked:${transactions.filter(t=>t.status==='blocked').length}`;try{const r=await fetch(`${BACKEND_URL}/chat`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,context:ctx})});const d=await r.json();box.innerHTML+=`<div class="themed-card rounded-xl p-2.5 max-w-[90%]">${escapeHTML(d.reply)}</div>`;}catch{box.innerHTML+=`<div class="themed-card rounded-xl p-2.5 max-w-[90%]">Start uvicorn main:app --reload to talk to Nova AI!</div>`;}box.scrollTop=box.scrollHeight;}
+    function exportCSV(){const csv=['ID,Recipient,Amount,Risk,Status,UTR'].concat(transactions.map(t=>`${t.id},${t.recipient},${t.amount},${t.risk},${t.status},${t.utr}`)).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='NovaPay-Sentra-Report.csv';a.click();}
+    function renderCustChart(){const c=document.getElementById('cust-analytics-chart');if(!c)return;if(custChart)custChart.destroy();const m=curvePeriod==='month',s=transactions.slice(0,10).reverse();custChart=new Chart(c,{type:'line',data:{labels:m?['Jul','Aug','Sep','Oct','Nov','Dec']:s.map(t=>t.id.replace('TX-','#')),datasets:[{data:m?[20800,27300,22800,31600,34500,41500]:s.map(t=>t.amount),borderColor:m?'#10b981':'#3b82f6',backgroundColor:m?'rgba(16,185,129,0.14)':'rgba(59,130,246,0.14)',fill:true,tension:0.42}]},options:{plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{display:false}}}});}
+    function renderOpsTable(){const q=(document.getElementById('ops-search')?.value||'').toLowerCase();const list=transactions.filter(t=>t.id.toLowerCase().includes(q)||t.recipient.toLowerCase().includes(q)).slice(0,20);document.getElementById('ops-table').innerHTML=list.map(t=>{const b=t.status==='completed'?'bg-emerald-500/15 text-emerald-400':t.status==='paused'?'bg-amber-500/15 text-amber-400':'bg-rose-500/15 text-rose-400';return `<tr><td class="py-2 pr-3"><div class="font-bold">${escapeHTML(t.id)}</div><div class="text-[10px] text-muted">${escapeHTML(t.recipient)}</div></td><td class="py-2 pr-3">₹${t.amount.toLocaleString('en-IN')}</td><td class="py-2 pr-3">${t.risk}/100</td><td class="py-2 pr-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${b}">${t.status}</span></td><td class="py-2"><button onclick="openCase('${t.id}')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold text-[10px]">Investigate</button></td></tr>`;}).join('');}
+    function render(){renderCardDeck();renderTrustedPayees();renderCustChart();document.getElementById('tx-count-label').textContent=`${transactions.length} records`;document.getElementById('cust-tx-list').innerHTML=transactions.slice(0,15).map(t=>`<div class="flex justify-between text-xs border-b border-[var(--border)] pb-2"><div><div class="font-bold">${escapeHTML(t.recipient)}</div><div class="text-[10px] text-muted">${escapeHTML(t.utr)}</div></div><div class="text-right"><div class="font-bold">−₹${t.amount.toLocaleString('en-IN')}</div><div class="text-[10px] uppercase font-bold ${t.status==='completed'?'text-emerald-400':t.status==='paused'?'text-amber-400':'text-rose-400'}">${t.status}</div></div></div>`).join('');const p=transactions.filter(t=>t.status==='paused').length,b=transactions.filter(t=>t.status==='blocked').length;document.getElementById('kpi-total').textContent=transactions.length;document.getElementById('kpi-paused').textContent=p;document.getElementById('kpi-blocked').textContent=b;const ab=document.getElementById('alert-badge');ab.textContent=p;ab.classList.toggle('hidden',p===0);renderOpsTable();if(currentRole==='analyst'){const cb=document.getElementById('ops-bar-chart');if(cb){if(opsBarChart)opsBarChart.destroy();opsBarChart=new Chart(cb,{type:'bar',data:{labels:['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],datasets:[{data:[42,35,68,51,79,48,62,55,88],backgroundColor:c=>c.dataIndex===8?'#3b82f6':'rgba(59,130,246,0.22)',borderRadius:8}]},options:{plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{display:false}}}});}const co=document.getElementById('ops-chart');if(co){if(opsChart)opsChart.destroy();opsChart=new Chart(co,{type:'doughnut',data:{labels:['Completed','Soft Verify','Blocked'],datasets:[{data:[transactions.length-p-b,p,b],backgroundColor:['#38bdf8','#f59e0b','#ec4899'],borderColor:isDark?'#0f1626':'#fff',borderWidth:4}]},options:{cutout:'65%',plugins:{legend:{position:'bottom',labels:{color:isDark?'#cbd5e1':'#334155',boxWidth:10}}}}});}}updateProfileDropdown();}
+    function toast(msg,type='info'){const el=document.createElement('div');el.className=`px-4 py-2.5 rounded-xl bg-slate-900 text-white border-l-4 ${type==='success'?'border-emerald-400':type==='warn'?'border-amber-400':'border-blue-400'} shadow-xl text-xs font-semibold`;el.textContent=msg;document.getElementById('toast-box').appendChild(el);setTimeout(()=>el.remove(),3500);}
+  </script>
+</body>
+</html>

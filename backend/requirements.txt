@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+numpy
+matplotlib
+scikit-learn
+pydantic
+supabase
+stripe
+openai
